@@ -80,6 +80,13 @@
 	# bash returns /c/Users/...
 	# for use with "alias cr=$(cd git root)'
 	root = !pwd
+	dp = "!git -C \"$(git main-worktree)\" pull --ff-only"
+	main-worktree = "!f() { \
+		git worktree list --porcelain | \
+		awk -v b=\"refs/heads/$(git main-branch)\" '\
+		/^worktree / { wt=$2 } \
+		/^branch / && $2==b { print wt }'; \
+	}; f"
 	ksdiff = difftool -y -t kaleidoscope
 	jsondiff = difftool -y -t jsondiff
 	# print current sha
