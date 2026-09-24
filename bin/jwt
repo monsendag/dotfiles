@@ -1,26 +1,146 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S deno run --allow-env
 
-STD_IN=$(</dev/stdin)
+import { highlight, plain } from "npm:cli-highlight";
 
-decode_base64_url() {
-  local len=$((${#1} % 4))
-  local result="$1"
-  if [ $len -eq 2 ]; then result="$1"'=='
-  elif [ $len -eq 3 ]; then result="$1"'=' 
-  fi
-  echo "$result" | tr '_-' '/+' | openssl enc -d -base64
+const TIMESTAMP_KEYS = new Set(["exp", "iat", "nbf", "auth_time"]);
+const NO_COLOR_THEME = {
+  default: plain,
+  attr: plain,
+  string: plain,
+  number: plain,
+  literal: plain,
+  comment: plain,
+};
+
+type Options = {
+  headerOnly: boolean;
+  comments: boolean;
+  colors: boolean;
+  token?: string;
+};
+
+function decodeBase64Url(input: string): string {
+  const normalized = input.replace(/-/g, "+").replace(/_/g, "/");
+  const padding = "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(normalized + padding);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
 }
 
-# payload
-jwt_part=2
+function formatZonedIsoFromEpochSeconds(epochSeconds: number): string {
+  if (!Number.isFinite(epochSeconds)) return "invalid-date";
 
-decode_jwt(){
-   decode_base64_url $(echo -n $1 | cut -d "." -f $jwt_part) | jq '.'
+  try {
+    // Use local time zone and render as ISO8601 with explicit zone annotation.
+    const epochNanos = BigInt(Math.trunc(epochSeconds * 1_000_000_000));
+    const instant = Temporal.Instant.fromEpochNanoseconds(epochNanos);
+    const timeZone = Temporal.Now.timeZoneId();
+    return instant.toZonedDateTimeISO(timeZone).toString();
+  } catch {
+    return "invalid-date";
+  }
 }
 
-decode_jwt "$STD_IN"
+function prettyJsonWithTimestampComments(value: unknown): string {
+  const json = JSON.stringify(value, null, 2);
+  if (!json) return "null";
 
+  return json
+    .split("\n")
+    .map((line) => {
+      const match = line.match(/^(\s*)"([^"]+)"\s*:\s*(-?\d+(?:\.\d+)?)(\s*,?)$/);
+      if (!match) return line;
 
+      const [, , key, rawNumber] = match;
+      if (!TIMESTAMP_KEYS.has(key)) return line;
 
+      const numericValue = Number(rawNumber);
+      if (!Number.isFinite(numericValue)) return line;
 
+      return `${line} // ${formatZonedIsoFromEpochSeconds(numericValue)}`;
+    })
+    .join("\n");
+}
 
+function parseArgs(args: string[]): Options {
+  const options: Options = {
+    headerOnly: false,
+    comments: false,
+    colors: true,
+  };
+
+  for (const arg of args) {
+    switch (arg) {
+      case "--header":
+        options.headerOnly = true;
+        break;
+      case "--comments":
+        options.comments = true;
+        break;
+      case "--colors=off":
+        options.colors = false;
+        break;
+      default:
+        if (arg.startsWith("--")) {
+          throw new Error(`Unknown option: ${arg}`);
+        }
+        if (options.token !== undefined) {
+          throw new Error("Expected only one JWT argument.");
+        }
+        options.token = arg;
+    }
+  }
+
+  return options;
+}
+
+function formatJson(value: unknown, options: Options): string {
+  const json = options.comments
+    ? prettyJsonWithTimestampComments(value)
+    : JSON.stringify(value, null, 2) ?? "null";
+
+  return highlight(json, {
+    language: "json",
+    ignoreIllegals: true,
+    ...(options.colors ? {} : { theme: NO_COLOR_THEME }),
+  });
+}
+
+async function readToken(token?: string): Promise<string> {
+  if (token !== undefined) return token.trim();
+  return (await new Response(Deno.stdin.readable).text()).trim();
+}
+
+async function main() {
+  let options: Options;
+  try {
+    options = parseArgs(Deno.args);
+  } catch (error) {
+    console.error((error as Error).message);
+    Deno.exit(1);
+  }
+
+  const token = await readToken(options.token);
+  if (!token) {
+    console.error("No JWT provided. Pass it as an argument or via stdin.");
+    Deno.exit(1);
+  }
+
+  const parts = token.split(".");
+  if (parts.length < 2) {
+    console.error("Invalid JWT: expected at least header and payload.");
+    Deno.exit(1);
+  }
+
+  try {
+    const header = JSON.parse(decodeBase64Url(parts[0]));
+    const payload = JSON.parse(decodeBase64Url(parts[1]));
+
+    console.log(formatJson(options.headerOnly ? header : payload, options));
+  } catch (error) {
+    console.error(`Failed to decode JWT: ${(error as Error).message}`);
+    Deno.exit(1);
+  }
+}
+
+await main();
