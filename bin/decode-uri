@@ -1,0 +1,27 @@
+#!/usr/bin/env -S deno run
+
+function looksLikeUri(input: string): boolean {
+  return /^(?:[A-Za-z][A-Za-z\d+.-]*:|\/\/)/.test(input);
+}
+
+async function main(): Promise<void> {
+  const input = (await new Response(Deno.stdin.readable).text()).trim();
+
+  if (!input) {
+    console.error("No encoded URI provided on stdin.");
+    Deno.exit(1);
+  }
+
+  try {
+    const decoded = looksLikeUri(input)
+      ? decodeURI(input)
+      : decodeURIComponent(input);
+
+    console.log(decoded);
+  } catch (error) {
+    console.error(`Failed to decode URI: ${(error as Error).message}`);
+    Deno.exit(1);
+  }
+}
+
+await main();
