@@ -1,5 +1,7 @@
-alias pbcopy='clip.exe'
-alias pbpaste='powershell.exe -noprofile -command Get-Clipboard'
+alias pbpaste='pwsh.exe -noprofile -command Get-Clipboard'
+# https://medium.com/@socrateslee/unix-pipe-to-clipboard-with-wsl-and-in-utf-8-45f51f1ac81e
+alias pbcopy='pwsh.exe -Command clip.exe'
+
 alias killall='taskkill.exe /F /IM'
 alias open='wsl-open'
 alias o=open
