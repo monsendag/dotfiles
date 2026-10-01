@@ -38,6 +38,7 @@ require("lazy").setup({
   -- Syntax highlighting via Treesitter (Neovim 0.11+)
   {
     "nvim-treesitter/nvim-treesitter",
+    lazy = false, -- nvim-treesitter v1 does not support lazy-loading
     -- build = ":TSUpdate" intentionally omitted to prevent recompiling on every update
     config = function()
       require("nvim-treesitter").setup({
