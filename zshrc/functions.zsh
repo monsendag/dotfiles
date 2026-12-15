@@ -88,7 +88,3 @@ load-dotenv() {
   set +o allexport
   cd "$initial_dir"
 }
-
-ide() {
-  idea "$(git root)"
-}
