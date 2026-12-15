@@ -114,7 +114,7 @@
 
 	# get the name of the main branch as defined at the origin remote
 	# can be main/master/development/develop etc.
-	main-branch = !git remote show origin | grep 'HEAD' | cut -d':' -f2 | sed -e 's/^ *//g' -e 's/ *$//g'
+	main-branch = "!f() { ref=$(git symbolic-ref --short refs/remotes/origin/HEAD) && printf '%s\\n' \"${ref#origin/}\"; }; f"
 
 	# checkout "main" branch
 	d = !git checkout $(git main-branch)
