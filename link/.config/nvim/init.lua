@@ -114,6 +114,7 @@ require("lazy").setup({
   { "tpope/vim-commentary" },  -- gcc to comment
   { "tpope/vim-sleuth" },      -- Auto-detect indentation
   { "tpope/vim-surround" },    -- cs"' to change surroundings
+  { "Darazaki/indent-o-matic", event = "BufReadPre" },
 
   -- EditorConfig: Built-in since Neovim 0.9 (no plugin needed)
   -- vim.g.editorconfig = true  -- enabled by default
