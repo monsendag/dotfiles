@@ -1,2 +1,21 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# Starship config
+# see https://starship.rs/config/
+[hostname]
+ssh_only = false
+
+[package]
+display_private = true
+disabled = true
+
 [directory]
 truncate_to_repo = false
+
+#git_branch = { disabled = true }
+#git_commit = { disabled = true }
+#git_state = { disabled = true }
+#git_metrics = { disabled = true }
+# git_status = { disabled = true }
+# character = { disabled = true }
+#directory = { disabled = true }
